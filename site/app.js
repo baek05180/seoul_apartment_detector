@@ -470,7 +470,11 @@
       ensureMap(); if (!map) return;
       map.invalidateSize(); render();
       const m = markerOf.get(key); if (!m) return;
-      $("mapBox").scrollIntoView({ behavior: "smooth", block: "start" });
+      // 위에 붙어 있는 필터 패널에 가리지 않도록 그 높이만큼 띄워서 스크롤
+      const f = document.querySelector(".filters");
+      const stickyH = f && getComputedStyle(f).position === "sticky" ? f.getBoundingClientRect().height : 0;
+      const top = $("map").getBoundingClientRect().top + window.scrollY - stickyH - 12;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
       map.setView(m.getLatLng(), Math.max(map.getZoom(), 16), { animate: true });
       setTimeout(() => m.openPopup(), 350);
     }, 80);
