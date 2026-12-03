@@ -57,7 +57,32 @@ details.sec[open]>summary::after{content:"▴"}
 .w-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;white-space:nowrap}
 .w-head b{font-size:13px;color:var(--accent);font-weight:700}
 .w-item input{width:100%;margin:0;padding:0;accent-color:var(--accent)}
-.score{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:800;vertical-align:2px;cursor:help}
+.score{display:inline-block;margin-left:8px;padding:2px 9px;border:0;border-radius:999px;background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:800;vertical-align:2px;cursor:pointer}
+.score[aria-expanded=true]{box-shadow:0 0 0 3px var(--accent-soft)}
+.name-btn{font:inherit;font-size:17px;font-weight:700;letter-spacing:-.01em;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.name-btn:hover{color:var(--accent);text-decoration:underline}
+.sc-detail{margin-top:10px;background:var(--bg);border-radius:10px;padding:10px 12px;overflow-x:auto}
+.sc-table{max-width:none;width:100%;margin:0;font-size:13px}
+.sc-table th,.sc-table td{padding:6px 8px;vertical-align:top;border-bottom:1px solid var(--line);text-align:left}
+.sc-table thead th{color:var(--sub);font-weight:600;white-space:nowrap}
+.sc-table tbody th{white-space:nowrap;font-weight:700}
+.sc-table tr.off td,.sc-table tr.off th{color:var(--sub);opacity:.75}
+.sc-table .rule{font-size:11px;margin-top:2px}
+.cbar{height:4px;background:var(--line);border-radius:2px;margin-top:4px;min-width:50px}
+.cbar i{display:block;height:100%;background:var(--accent);border-radius:2px}
+@media (max-width:640px){
+  .sc-table thead{display:none}
+  .sc-table,.sc-table tbody{display:block}
+  .sc-table tr{display:grid;grid-template-columns:auto auto 1fr;gap:3px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .sc-table th,.sc-table td{border:0;padding:0}
+  .sc-table tbody th,.sc-table td:nth-child(2){grid-column:1/-1}
+  .sc-table td:nth-child(3)::before{content:"점수 ";color:var(--sub)}
+  .sc-table td:nth-child(4)::before{content:"중요도 ";color:var(--sub)}
+  .sc-table td:nth-child(5)::before{content:"기여 ";color:var(--sub)}
+  .sc-table td:nth-child(5){display:flex;align-items:center;gap:6px}
+  .sc-table td:nth-child(5) .cbar{flex:1;margin-top:0}
+}
+.sc-foot{font-size:12px;margin-top:8px}
 .small{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.6}
 .filters{position:sticky;top:0;z-index:5}
 .frow{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}

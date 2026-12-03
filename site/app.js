@@ -287,7 +287,38 @@
 
   function scoreTip(it) {
     const names = Object.fromEntries(WEIGHTS.map(([k, l]) => [k, l]));
-    return Object.entries(it.part || {}).map(([k, v]) => `${names[k]} ${v == null ? "정보 없음" : Math.round(v) + "점"}`).join(" · ");
+    return Object.entries(it.part || {}).map(([k, v]) => `${names[k]} ${v == null ? "정보 없음" : Math.round(v) + "점"}`).join(" · ") + " (누르면 산정 내역)";
+  }
+
+  // 점수 산정 내역: 항목별 실제 값 → 항목 점수 → 중요도 → 총점에 기여한 점수
+  const openScore = new Set();
+  function scoreDetail(it) {
+    const w = weights(), year = new Date(META.generatedAt).getFullYear();
+    const val = {
+      price: `${won(it.price)} <span class="muted">(현재 필터 ${lastCount.toLocaleString()}곳 중 저렴한 순 상위 ${Math.max(1, Math.round(100 - (it.part.price ?? 0)))}%)</span>`,
+      work: it.wk != null ? `직선 ${it.wk.toFixed(1)}km` : null,
+      walk: it.walk != null ? `${esc(it.sn || "")} 도보 약 ${it.walk}분` : null,
+      hh: it.hh ? `${it.hh.toLocaleString()}세대` : "정보 없음(소규모로 보고 0점)",
+      age: it.b ? `${it.b}년 준공 (${year - it.b}년차)` : null,
+      pk: it.pk ? `세대당 ${it.pk}대` : null,
+      deal: `${it.n3}건 (신고 완료 3개월)`,
+    };
+    const rule = {
+      price: "가장 싸면 100 · 가장 비싸면 0", work: "3km 이내 100 · 20km 이상 0", walk: "5분 이내 100 · 20분 이상 0",
+      hh: "3,000세대 이상 100 · 100세대 0", age: "5년차 이내 100 · 35년차 이상 0", pk: "1.5대 이상 100 · 0.5대 이하 0", deal: "10건 이상 100 · 1건 0",
+    };
+    let ws = 0;
+    for (const [k] of WEIGHTS) if (it.part[k] != null && w[k]) ws += w[k];
+    const rows = WEIGHTS.map(([k, label]) => {
+      const v = it.part[k], wk = w[k];
+      const used = v != null && wk;
+      const contrib = used ? v * wk / ws : null;
+      return `<tr class="${used ? "" : "off"}"><th>${label}</th><td>${val[k] ?? "정보 없음"}<div class="muted rule">${rule[k]}</div></td>
+        <td>${v == null ? "–" : Math.round(v) + "점"}</td><td>${LEVEL[wk]}${wk ? ` (×${wk})` : ""}</td>
+        <td><b>${used ? contrib.toFixed(1) : "제외"}</b>${used ? `<div class="cbar"><i style="width:${Math.min(100, contrib / (it.sc || 1) * 100)}%"></i></div>` : ""}</td></tr>`;
+    }).join("");
+    return `<table class="sc-table"><thead><tr><th>항목</th><th>이 단지</th><th>항목 점수</th><th>중요도</th><th>총점 기여</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="muted sc-foot">총점 ${it.sc}점 = Σ(항목 점수 × 중요도) ÷ ${ws}(반영된 중요도 합) · 정보가 없거나 "안 봄"인 항목은 빼고 계산해요. 중요도는 위 "내 점수 기준"에서 바꿀 수 있어요.</div>`;
   }
 
   function card(it) {
@@ -309,7 +340,7 @@
       <button type="button" class="cmp-btn${on ? " on" : ""}" data-key="${esc(key)}" aria-pressed="${on}">${on ? "✓ 비교함에 담김" : "+ 비교 담기"}</button>
       <div class="top">
         <div>
-          <div class="name">${esc(it.n)}${it.sc != null ? `<span class="score" title="${esc(scoreTip(it))}">${it.sc}점</span>` : ""}</div>
+          <div class="name"><button type="button" class="name-btn" data-map="${esc(key)}" title="지도에서 위치 보기">${esc(it.n)}</button>${it.sc != null ? `<button type="button" class="score" data-score="${esc(key)}" aria-expanded="${openScore.has(key)}" title="${esc(scoreTip(it))}">${it.sc}점 ${openScore.has(key) ? "▴" : "▾"}</button>` : ""}</div>
           <div class="loc">${esc(it.g)} ${esc(it.d)} · 전용 ${it.a}㎡ (${pyeong(it.a)}평)${it.b ? ` · ${it.b}년 준공` : ""}</div>
           ${cx ? `<div class="loc">${cx}</div>` : ""}
       ${it.sn || it.wk != null ? `<div class="loc">${it.sn ? `🚇 ${esc(it.sn)} 도보 약 ${it.walk}분(${it.sm.toLocaleString()}m)` : ""}${it.sn && it.wk != null ? " · " : ""}${it.wk != null ? `${esc(window.RULES.work.name)}까지 직선 ${it.wk.toFixed(1)}km` : ""}</div>` : ""}
@@ -321,6 +352,7 @@
           ${it.c3 === 1 ? '<span class="tag">거래 1건</span>' : ""}</div>
         </div>
       </div>
+      ${it.sc != null && openScore.has(key) ? `<div class="sc-detail">${scoreDetail(it)}</div>` : ""}
       <div class="metrics">
         <span>최근 거래 <b>${last[0]} · ${won(last[1])} · ${last[2]}층</b>${last[3] ? ' <span class="tag">직거래</span>' : ""}</span>
         <span>직전 3개월 대비 ${trTxt}</span>
@@ -333,6 +365,7 @@
         <table><thead><tr><th>계약일</th><th>금액</th><th>층</th><th></th></tr></thead><tbody>${rows}</tbody></table>
       </details>
       <div class="links">
+        ${it.lat ? `<a href="#map" class="map-link" data-map="${esc(key)}">📍 지도에서 보기</a>` : ""}
         ${it.lat ? `<a href="https://map.kakao.com/link/by/traffic/${encodeURIComponent(it.n.replace(/[,/]/g, " "))},${it.lat},${it.lng}/${encodeURIComponent(window.RULES.work.name)},${window.RULES.work.lat},${window.RULES.work.lng}" target="_blank" rel="noopener"><b>${esc(window.RULES.work.name)}까지 대중교통 길찾기</b></a>` : ""}
         <a href="https://map.naver.com/p/search/${encodeURIComponent(it.n.replace(/\(.*?\)/g, "").trim())}" target="_blank" rel="noopener">네이버지도</a>
         <a href="https://m.land.naver.com/search/result/${q}" target="_blank" rel="noopener">네이버부동산 호가</a>
@@ -355,8 +388,12 @@
     saveCmp(); render(); return true;
   }
   $("list").addEventListener("click", (e) => {
-    const b = e.target.closest(".cmp-btn"); if (!b) return;
-    toggleCmp(b.dataset.key);
+    const b = e.target.closest(".cmp-btn");
+    if (b) { toggleCmp(b.dataset.key); return; }
+    const sb = e.target.closest("[data-score]");
+    if (sb) { const k = sb.dataset.score; openScore.has(k) ? openScore.delete(k) : openScore.add(k); render(); return; }
+    const mb = e.target.closest("[data-map]");
+    if (mb) { e.preventDefault(); focusOnMap(mb.dataset.map); }
   });
   function alertBar(msg) { const n = $("cmpMsg"); n.textContent = msg; setTimeout(() => { n.textContent = ""; }, 2500); }
 
@@ -425,7 +462,19 @@
   }
 
   // ------------------------------------------------ 지도
-  let map = null, layer = null, lastSig = "", lastKeys = "";
+  let map = null, layer = null, lastSig = "", lastKeys = "", lastCount = 0;
+  const markerOf = new Map();   // 단지·평형 키 → 지도 원
+  function focusOnMap(key) {
+    if (!$("mapBox").open) { $("mapBox").open = true; }
+    setTimeout(() => {
+      ensureMap(); if (!map) return;
+      map.invalidateSize(); render();
+      const m = markerOf.get(key); if (!m) return;
+      $("mapBox").scrollIntoView({ behavior: "smooth", block: "start" });
+      map.setView(m.getLatLng(), Math.max(map.getZoom(), 16), { animate: true });
+      setTimeout(() => m.openPopup(), 350);
+    }, 80);
+  }
   const W = window.RULES.work;
   function ensureMap() {
     if (map || !window.L || !$("mapBox").open) return map;
@@ -459,7 +508,7 @@
     const keys = base.map(keyOf).sort().join(",");      // 정렬·점수만 바뀐 경우엔 지도 범위를 그대로 둠
     const filtersChanged = keys !== lastKeys;
     lastSig = sig; lastKeys = keys;
-    layer.clearLayers();
+    layer.clearLayers(); markerOf.clear();
     const groups = new Map();
     for (const it of base) {
       if (!it.lat) continue;
@@ -488,6 +537,7 @@
           · <a target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(best.n.replace(/\(.*?\)/g, "").trim())}">네이버지도</a></div>`;
       }, { maxWidth: Math.min(300, map.getSize().x - 60), minWidth: Math.min(200, map.getSize().x - 60), autoPanPadding: [10, 10] });
       m.addTo(layer);
+      for (const x of items) markerOf.set(keyOf(x), m);
       pts.push([best.lat, best.lng]);
     }
     $("mapHint").textContent = `단지 ${groups.size.toLocaleString()}곳 표시 중`;
@@ -503,6 +553,7 @@
     if (!META) return;
     renderCmpBar();
     const base = filtered();
+    lastCount = base.length;
     updateMap(base);
     const bounds = map && $("inView").checked && $("mapBox").open ? map.getBounds() : null;
     const list = bounds ? base.filter((x) => x.lat && bounds.contains([x.lat, x.lng])) : base;
