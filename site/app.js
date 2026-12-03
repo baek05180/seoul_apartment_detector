@@ -81,7 +81,7 @@
   }
 
   // ------------------------------------------------ 대출 계산기
-  const CFIELDS = ["income","cash","corp","corpRate","corpTerm","debt","rtype","term","radj","first","newlywed"];
+  const CFIELDS = ["income","cash","corp","corpRate","corpTerm","debt","rtype","term","area","radj","first","newlywed"];
   const savedC = store.get("calc") || {};
   CFIELDS.forEach((f) => {
     const el = $(f);
@@ -117,12 +117,13 @@
       $("calcHint").textContent = "입력하면 단지마다 매수 가능 여부가 표시돼요";
     } else {
       const d = Loan.dsrLimit(p, r);
-      const mp = Loan.maxPrice(p, r);
-      const ex = Loan.assess(mp, 84, p, r);
+      const area = +$("area").value || 84;
+      const mp = Loan.maxPrice(p, r, area);
+      const ex = Loan.assess(mp, area, p, r);
       $("calcOut").innerHTML = `
         <div class="stat"><div class="k">예상 대출금리</div><div class="v">${rateTxt}</div></div>
         <div class="stat"><div class="k">소득 기준(DSR) 최대 대출</div><div class="v">${won(Math.floor(d.amount / 100) * 100)}</div><div class="k">심사용 금리 ${d.stress.toFixed(2)}% 적용</div></div>
-        <div class="stat"><div class="k">살 수 있는 최대 집값 (84㎡ 기준)</div><div class="v">약 ${won(mp)}</div><div class="k">은행 대출 ${won(ex.maxLoan)}${p.corp ? ` · 사내대출 ${won(p.corp)}` : ""} · 부대비용 ${won(ex.costs)}</div></div>
+        <div class="stat"><div class="k">살 수 있는 최대 집값 (전용 ${area}㎡ 기준)</div><div class="v">약 ${won(mp)}</div><div class="k">은행 대출 ${won(ex.maxLoan)}${p.corp ? ` · 사내대출 ${won(p.corp)}` : ""} · 부대비용 ${won(ex.costs)}</div></div>
         <div class="stat"><div class="k">예상 월 상환액 (원리금균등)</div><div class="v">${won(Math.round(ex.monthly))}</div><div class="k">${p.corp ? `은행 ${won(Math.round(ex.bankMonthly))}(${p.term}년) + 사내 ${won(Math.round(ex.corpMonthly))}(${p.corpTerm}년 ${p.corpRate}%) · ` : ""}월 소득의 ${Math.round(ex.monthlyRatio * 100)}%</div></div>`;
       $("calcHint").textContent = `최대 약 ${won(mp)} · 월 ${won(Math.round(ex.monthly))} 상환`;
     }
