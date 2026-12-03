@@ -329,7 +329,7 @@ def build(trades, rents, today: dt.date) -> list:
         hit = kapt_lookup(kapt, gu, umd, jbs, it["n"])
         if hit:
             code, c = hit
-            it.update({"kc": code, "hh": c.get("hh"), "pk": c.get("pk"), "sw": c.get("subTime") or None,
+            it.update({"kc": code, "kn": re.sub(r"\s*아파트$", "", (c.get("name") or "").strip()) or None, "hh": c.get("hh"), "pk": c.get("pk"), "sw": c.get("subTime") or None,
                        "st": c.get("subSt") or None, "sl": c.get("subLine") or None, "dc": c.get("dong"),
                        "hb": c.get("builder") or None, "ht": c.get("heat") or None})
             matched += 1

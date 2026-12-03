@@ -241,7 +241,7 @@
       bmin = numv("bmin"), hmin = numv("hmin"), wmax = numv("wmax"), kmax = numv("kmax"), cmin = numv("cmin") ?? 0, aff = $("affordable").checked;
     const out = ROWS.filter((it) => {
       if (selGu.size && !selGu.has(it.g)) return false;
-      if (q && !(it.n + it.d).replace(/\s+/g, "").includes(q)) return false;
+      if (q && !(it.n + (it.kn || "") + it.d).replace(/\s+/g, "").includes(q)) return false;
       if (pmin != null && it.price < pmin * 10000) return false;
       if (pmax != null && it.price > pmax * 10000) return false;
       if (amin != null && it.a < amin) return false;
@@ -286,6 +286,12 @@
       · 예상 월 상환 <b>${won(Math.round(L.monthly))}</b>${L.corpMonthly ? ` (은행 ${won(Math.round(L.bankMonthly))} + 사내 ${won(Math.round(L.corpMonthly))})` : ""}${L.monthlyRatio != null ? ` · 월소득의 ${Math.round(L.monthlyRatio * 100)}%` : ""}</div></div>`;
   }
 
+  // 지도 검색용 이름: 국토부 신고명과 지도에 쓰이는 이름이 다를 때가 많아 K-apt 단지명을 우선 사용
+  const cleanName = (n) => (n || "").replace(/\(.*?\)/g, "").replace(/\s*아파트$/, "").trim();
+  const sameName = (a, b) => cleanName(a).replace(/\s/g, "") === cleanName(b).replace(/\s/g, "");
+  const mapName = (it) => cleanName(it.kn || it.n);
+  const altName = (it) => it.kn && !sameName(it.kn, it.n) ? cleanName(it.kn) : null;
+
   function scoreTip(it) {
     const names = Object.fromEntries(WEIGHTS.map(([k, l]) => [k, l]));
     return Object.entries(it.part || {}).map(([k, v]) => `${names[k]} ${v == null ? "정보 없음" : Math.round(v) + "점"}`).join(" · ") + " (누르면 산정 내역)";
@@ -326,7 +332,7 @@
     const trTxt = it.tr == null ? `<span class="muted">비교 불가</span>` :
       `<b class="${it.tr >= 0 ? "up" : "down"}">${it.tr >= 0 ? "▲" : "▼"} ${Math.abs(it.tr).toFixed(1)}%</b>`;
     const last = it.ts[0];
-    const q = encodeURIComponent(`${it.g} ${it.d} ${it.n}`);
+    const q = encodeURIComponent(`${it.d} ${mapName(it)}`);
     const rows = it.t.slice(0, 15).map(([d, p, f, dir]) =>
       `<tr class="${dir ? "dir" : ""}"><td>${d}</td><td>${won(p)}</td><td>${f}층</td><td>${dir ? "직거래" : ""}</td></tr>`).join("");
     const cx = [
@@ -342,6 +348,7 @@
       <div class="top">
         <div>
           <div class="name"><button type="button" class="name-btn" data-map="${esc(key)}" title="지도에서 위치 보기">${esc(it.n)}</button>${it.sc != null ? `<button type="button" class="score" data-score="${esc(key)}" aria-expanded="${openScore.has(key)}" title="${esc(scoreTip(it))}">${it.sc}점 ${openScore.has(key) ? "▴" : "▾"}</button>` : ""}</div>
+          ${altName(it) ? `<div class="loc">지도상 이름: <b>${esc(altName(it))}</b></div>` : ""}
           <div class="loc">${esc(it.g)} ${esc(it.d)} · 전용 ${it.a}㎡ (${pyeong(it.a)}평)${it.b ? ` · ${it.b}년 준공` : ""}</div>
           ${cx ? `<div class="loc">${cx}</div>` : ""}
       ${it.sn || it.wk != null ? `<div class="loc">${it.sn ? `🚇 ${esc(it.sn)} 도보 약 ${it.walk}분(${it.sm.toLocaleString()}m)` : ""}${it.sn && it.wk != null ? " · " : ""}${it.wk != null ? `${esc(window.RULES.work.name)}까지 직선 ${it.wk.toFixed(1)}km` : ""}</div>` : ""}
@@ -368,7 +375,7 @@
       <div class="links">
         ${it.lat ? `<a href="#map" class="map-link" data-map="${esc(key)}">📍 지도에서 보기</a>` : ""}
         ${it.lat ? `<a href="https://map.kakao.com/link/by/traffic/${encodeURIComponent(it.n.replace(/[,/]/g, " "))},${it.lat},${it.lng}/${encodeURIComponent(window.RULES.work.name)},${window.RULES.work.lat},${window.RULES.work.lng}" target="_blank" rel="noopener"><b>${esc(window.RULES.work.name)}까지 대중교통 길찾기</b></a>` : ""}
-        <a href="https://map.naver.com/p/search/${encodeURIComponent(it.n.replace(/\(.*?\)/g, "").trim())}" target="_blank" rel="noopener">네이버지도</a>
+        <a href="https://map.naver.com/p/search/${encodeURIComponent(mapName(it))}" target="_blank" rel="noopener">네이버지도</a>${it.jb?.[0] ? `<a href="https://map.naver.com/p/search/${encodeURIComponent(`서울 ${it.g} ${it.d} ${it.jb[0]}`)}" target="_blank" rel="noopener" title="이름으로 안 나올 때: 지번 주소로 찾기">(주소로)</a>` : ""}
         <a href="https://m.land.naver.com/search/result/${q}" target="_blank" rel="noopener">네이버부동산 호가</a>
         <a href="https://kbland.kr/" target="_blank" rel="noopener">KB부동산</a>
         <a href="https://rt.molit.go.kr/" target="_blank" rel="noopener">국토부 실거래</a>
@@ -537,9 +544,9 @@
             <button type="button" class="pop-cmp${on ? " on" : ""}" data-key="${esc(k)}">${on ? "✓ 담김" : "+ 비교"}</button></div>`;
         }).join("");
         const info = [best.hh ? `${best.hh.toLocaleString()}세대` : "", best.b ? `${best.b}년` : "", best.sn ? `${esc(best.sn)} 도보 ${best.walk}분` : ""].filter(Boolean).join(" · ");
-        return `<div class="pop-name">${esc(best.n)}</div><div style="color:#5b6474">${esc(best.g)} ${esc(best.d)}${info ? " · " + info : ""}</div>${rows}
+        return `<div class="pop-name">${esc(best.n)}${altName(best) ? ` <span style="font-weight:500;color:#5b6474">(${esc(altName(best))})</span>` : ""}</div><div style="color:#5b6474">${esc(best.g)} ${esc(best.d)}${info ? " · " + info : ""}</div>${rows}
           <div style="margin-top:6px"><a target="_blank" rel="noopener" href="https://map.kakao.com/link/by/traffic/${encodeURIComponent(best.n.replace(/[,/]/g, " "))},${best.lat},${best.lng}/${encodeURIComponent(W.name)},${W.lat},${W.lng}">${esc(W.name)}까지 길찾기</a>
-          · <a target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(best.n.replace(/\(.*?\)/g, "").trim())}">네이버지도</a></div>`;
+          · <a target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(mapName(best))}">네이버지도</a>${best.jb?.[0] ? ` <a target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(`서울 ${best.g} ${best.d} ${best.jb[0]}`)}">(주소로)</a>` : ""}</div>`;
       }, { maxWidth: Math.min(300, map.getSize().x - 60), minWidth: Math.min(200, map.getSize().x - 60), autoPanPadding: [10, 10] });
       m.addTo(layer);
       for (const x of items) markerOf.set(keyOf(x), m);
